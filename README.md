@@ -25,35 +25,34 @@ Construo arquiteturas no modelo Medallion (Bronze, Silver e Gold) priorizando si
 
 | Domínio | Ferramentas & Tecnologias |
 | :--- | :--- |
-| **Engenharia Analítica & Modelagem** | dbt Core, DuckDB, Apache Airflow, Modelagem Dimensional (Star Schema), Arquitetura Medallion |
-| **SQL & Bancos de Dados** | SQL Avançado (CTEs complexas, Window Functions, Query Tuning), PostgreSQL, SQL Server |
-| **Business Intelligence & Dashboards** | Amazon QuickSight (QuickSight Embedded, RLS, SPICE), Power BI, Tableau Cloud, Excel Avançado |
-| **Cloud & Armazenamento** | AWS (S3, Glue, Athena), GCP / BigQuery (consultas operacionais e validações analíticas diárias) |
-| **Ambiente, Automação & Infra** | Python (automação e pipelines), Bash/Shell, Docker, Linux (CachyOS LTO, ZimaOS Homelab) |
+| **Engenharia Analítica & Modelagem** | dbt Core, dbt test, DuckDB, Apache Airflow, Modelagem Dimensional (Star Schema), Arquitetura Medallion (Bronze/Silver/Gold) |
+| **SQL & Bancos de Dados** | SQL Avançado (CTEs, Window Functions, Query Tuning), Amazon Redshift, PostgreSQL, SQL Server |
+| **Business Intelligence & Dashboards** | Amazon QuickSight (Embedded, RLS, SPICE), Power BI (Star Schema, DAX, Power Query, Gateway D-1), Tableau, Excel Avançado |
+| **Cloud & Armazenamento** | AWS (S3, Glue, Athena), GCP / BigQuery (uso básico/pontual em validações analíticas diárias) |
+| **Ambiente, Automação & Infra** | Python (automação, Boto3 e pipelines), Linux, Docker, Bash/Shell, Git |
 
 ---
 
 ### Casos Reais & Engenharia em Destaque
 
-#### 1. [Quality Gate B3 com DuckDB e dbt Core (Código Aberto)](https://github.com/guilherme-dambroski/neoway)
+#### 1. [Quality Gate B3 com DuckDB e dbt Core (Código Aberto)](https://github.com/guilherme-dambroski/b3-dbt-duckdb-quality-gate)
 - **Cenário:** Processamento e consolidação de cotações de pregão da B3 com inconsistências cadastrais de fontes públicas.
-- **Decisão:** Estruturação de pipeline analítico em dbt Core + DuckDB conteinerizado via Docker e orquestrado por Airflow. Implementação de 17 testes de integridade (`dbt test`), identificando e tratando duplicações de CNPJs zerados (`cnpj <> '00000000000000'`) que inflavam as visualizações analíticas em mais de 80 mil registros.
-- **Resultado:** 100% dos testes críticos aprovados determinísticamente antes da publicação para consumo em BI, com zero overhead de infraestrutura cloud paga para desenvolvimento local.
+- **Decisão:** Estruturação de pipeline analítico em dbt Core e DuckDB conteinerizado via Docker e orquestrado por Apache Airflow, com **17 testes automatizados (`dbt test`)** validados em CI no GitHub Actions (16 checagens críticas de unicidade e não-nulidade + 1 integridade referencial). Tratamento de duplicidades de CNPJ zerado (`cnpj <> '00000000000000'`) que inflavam a visão final.
+- **Resultado:** Bloqueio de **80.080 linhas espúrias** antes do consumo em BI e 17/17 testes aprovados deterministicamente em execução local e no GitHub Actions.
 
-#### 2. Otimização de Performance SQL (3 minutos para 10 segundos)
-- **Cenário:** Rotinas diárias de análise de churn e retenção de receita na Locaweb/Wake com consultas complexas demorando mais de 3 minutos por execução.
-- **Decisão:** Refatoração estrutural de queries SQL, eliminação de subqueries redundantes, reescrita de agregações em Window Functions e otimização de joins na camada de consumo.
-- **Resultado:** Redução de 98% no tempo de processamento das análises (de 3 minutos para 10 segundos) e alívio direto de 30% no backlog de solicitações analíticas do time de Customer Success.
+#### 2. Otimização de Performance SQL e Engenharia Analítica (Locaweb / Wake)
+- **Cenário:** Rotinas diárias de análise de churn e retenção de receita na Locaweb/Wake apresentavam demora em consultas críticas sobre o DW em Amazon Redshift.
+- **Decisão:** Construção e refatoração de modelos modulares em dbt Core e SQL (CTEs) sobre Amazon Redshift (protocolo PostgreSQL), com conciliação origem x destino, `dbt test` e orquestração no Apache Airflow.
+- **Resultado:** Redução de **até 98% no tempo de análises recorrentes** (fluxo D-1), otimização de consultas críticas de **3 minutos para 10 segundos (94,4% mais rápidas)** e redução de **30% no backlog** de solicitações analíticas do time de Customer Success.
 
-#### 3. Arquitetura Medallion e Ingestão Cloud (AWS S3, Glue e Athena)
-- **Cenário:** Cargas transacionais distribuídas em SQL Server sem camada analítica unificada, gerando concorrência em ambiente de produção e lentidão em relatórios.
-- **Decisão:** Implementação de pipeline Medallion, extraindo dados operacionais para camada Bronze no AWS S3, enriquecimento e tipagem na Silver via catalogação no AWS Glue, e disponibilização de marts analíticos na Gold consultáveis via AWS Athena.
-- **Resultado:** Desacoplamento total dos relatórios operacionais do banco transacional, viabilizando consultas analíticas sob demanda sem impacto na aplicação cliente.
+#### 3. Arquitetura Medallion e Ingestão Cloud (Supermercado Irmãos Gonçalves)
+- **Cenário:** Bases transacionais em SQL Server sem camada analítica unificada, gerando concorrência em produção e atraso na entrega de relatórios gerenciais.
+- **Decisão:** Estruturação do zero da arquitetura Bronze/Silver/Gold utilizando Python (Boto3) para ingestão em AWS S3 particionado por `ano/mês/dia/tabela`, catalogação no AWS Glue e consulta via AWS Athena, com validação diária automática `SQL Server x S3` e reenvio em caso de divergência.
+- **Resultado:** Desacoplamento dos relatórios do banco transacional e ganho de **+5% a +12% no giro de estoque** e eficiência de promoções.
 
-#### 4. BI Corporativo em Escala com Segurança RLS (50+ Dashboards)
-- **Cenário:** Necessidade de distribuir visões analíticas de vendas, estoque e churn para múltiplos clientes corporativos e lideranças internas com isolamento estrito de dados.
-- **Decisão:** Desenvolvimento de mais de 50 dashboards corporativos em Amazon QuickSight e Power BI, implementando QuickSight Embedded com Row-Level Security (RLS) baseada no perfil e filial do usuário autenticado.
-- **Resultado:** Visão unificada com governança ponta a ponta, garantindo que cada gestor visualize exclusivamente seus indicadores com atualização automática de métricas.
+#### 4. BI Corporativo em Escala (Contextos Separados)
+- **Locaweb / Wake (Amazon QuickSight Embedded + RLS):** Desenvolvimento e sustentação de **30+ dashboards executivos** em Amazon QuickSight com Row-Level Security (RLS) por carteira de clientes para leitura de churn, consumo e receita recorrente.
+- **Supermercado Irmãos Gonçalves (Power BI e Tableau):** Construção de painéis gerenciais em Power BI (`Star Schema`, `DAX` com inteligência de tempo `YoY/MoM`, `Power Query` e `Gateway D-1`) e Tableau cobrindo vendas, faturamento diário, compras e giro de estoque.
 
 ---
 
